@@ -21,21 +21,25 @@ async function ultimaVersion() {
   return versiones.at(-1);
 }
 
-const version = values.parquet ? "local" : await ultimaVersion();
+// Si cambian las reglas con la misma versión de Overture, los archivos no pueden llamarse igual
+const huella = createHash("sha1");
+for (const f of ["./generar.mjs", "./clave.ts"]) huella.update(readFileSync(new URL(f, import.meta.url), "utf8"));
+const overture = values.parquet ? "local" : await ultimaVersion();
+const version = `${overture}-${huella.digest("hex").slice(0, 6)}`;
 const db = await (await DuckDBInstance.create("trabajo.duckdb")).connect();
 const codigos = Object.keys(PAISES).map((c) => `'${c}'`).join(",");
 
 if (values.parquet) {
   await db.run(`CREATE OR REPLACE TABLE locales AS SELECT * FROM '${values.parquet}'`);
 } else {
-  console.log(`Descargando la versión ${version}…`);
+  console.log(`Descargando la versión ${overture}…`);
   await db.run("INSTALL httpfs; LOAD httpfs; SET s3_region='us-west-2'");
   // Una sola pasada para todos los países; el recuadro de Europa evita leer el resto del mundo
   await db.run(`CREATE OR REPLACE TABLE locales AS
     SELECT id, names.primary AS nombre, basic_category AS basica, taxonomy.primary AS cat, confidence,
       operating_status, addresses[1].freeform AS dir, addresses[1].locality AS loc,
       addresses[1].country AS pais, phones[1] AS tel, websites[1] AS web, bbox.ymin AS lat, bbox.xmin AS lng
-    FROM read_parquet('s3://overturemaps-us-west-2/release/${version}/theme=places/type=place/*')
+    FROM read_parquet('s3://overturemaps-us-west-2/release/${overture}/theme=places/type=place/*')
     WHERE bbox.xmin BETWEEN -32 AND 45 AND bbox.ymin BETWEEN 27 AND 72
       AND addresses[1].country IN (${codigos})
       AND (basic_category IN ('restaurant','bar','casual_eatery','cafe','coffee_shop','bakery','pub','fast_food_restaurant')
