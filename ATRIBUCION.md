@@ -11,4 +11,4 @@ Datos de locales de [Overture Maps Foundation](https://overturemaps.org), tema `
 
 **Cambios respecto al original**: solo bares, restaurantes, cafeterías y panaderías de Europa con un mínimo de
 confianza; solo nombre, categoría, dirección, ciudad, teléfono, web, ubicación, confianza y cierre; textos
-recortados y reempaquetados por país en trozos comprimidos.
+recortados, identificadores acortados y reempaquetados en un archivo comprimido por país, con un local por línea.
