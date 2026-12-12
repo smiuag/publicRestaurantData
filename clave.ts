@@ -4,7 +4,7 @@
  */
 
 /** Versión del formato publicado; la app rechaza otra. */
-export const FORMATO = 1;
+export const FORMATO = 2;
 
 /** Palabras que sobran o faltan sin cambiar de local («Casa Richard» es «Bar Richard»). */
 const GENERICAS = new Set([

@@ -58,42 +58,30 @@ for (const [codigo, nombre] of Object.entries(PAISES)) {
   const resultado = await db.stream(
     `SELECT id, nombre, coalesce(cat, basica), dir, loc, tel, web, lat, lng, confidence, operating_status
      FROM locales WHERE pais = '${codigo}' AND nombre IS NOT NULL AND confidence >= ${MINIMA_CONFIANZA}
-     ORDER BY id`
+     ORDER BY loc, dir, id`
   );
-  const trozos = new Map();
-  let locales = 0;
+  // Cada local una sola vez, una línea por local; el reparto por palabras lo hace el móvil.
+  // El orden por ciudad y calle junta textos parecidos y la descarga ocupa menos.
+  const registros = [];
   for await (const filas of resultado.yieldRows()) {
     for (const f of filas) {
-      const registro = JSON.stringify([
-        corto(f[0]), texto(f[1], 120), texto(f[2], 60), texto(f[3], 300), texto(f[4], 80), texto(f[5], 30), web(f[6]),
+      const nombreLocal = texto(f[1], 120);
+      // Sin palabras buscables (solo signos) no habría forma de encontrarlo
+      if (clavesDe(nombreLocal).length === 0) continue;
+      registros.push(JSON.stringify([
+        corto(f[0]), nombreLocal, texto(f[2], 60), texto(f[3], 300), texto(f[4], 80), texto(f[5], 30), web(f[6]),
         redondo(f[7], 6), redondo(f[8], 6), redondo(f[9], 2), f[10] === "permanently_closed" ? 1 : 0,
-      ]);
-      const claves = clavesDe(texto(f[1], 120));
-      if (claves.length === 0) continue;
-      locales++;
-      for (const clave of claves) {
-        const trozo = trozos.get(clave);
-        if (trozo) trozo.push(registro);
-        else trozos.set(clave, [registro]);
-      }
+      ]));
     }
   }
+  const locales = registros.length;
   if (locales === 0) continue;
 
-  const partes = [];
-  const indice = [];
-  let bytes = 0;
-  for (const [clave, registros] of [...trozos].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const comprimido = gzipSync(`[${registros.join(",")}]`);
-    indice.push([clave, bytes, comprimido.length]);
-    partes.push(comprimido);
-    bytes += comprimido.length;
-    trozos.delete(clave);
-  }
+  const comprimido = gzipSync(registros.join("\n"), { level: 9 });
   const archivo = `${codigo}-${version}.bin`;
-  writeFileSync(`${values.salida}/${archivo}`, Buffer.concat(partes));
-  writeFileSync(`${values.salida}/${codigo}-${version}.json`, JSON.stringify(indice));
-  paises.push({ codigo, nombre, archivo, indice: `${codigo}-${version}.json`, bytes, locales });
+  writeFileSync(`${values.salida}/${archivo}`, comprimido);
+  const bytes = comprimido.length;
+  paises.push({ codigo, nombre, archivo, bytes, locales });
   console.log(`${nombre}: ${locales} locales, ${(bytes / 1e6).toFixed(1)} MB`);
 }
 
