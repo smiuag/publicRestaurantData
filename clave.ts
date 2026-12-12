@@ -9,6 +9,9 @@ export const FORMATO = 1;
 /** Palabras que sobran o faltan sin cambiar de local («Casa Richard» es «Bar Richard»). */
 const GENERICAS = new Set([
   "bar", "casa", "restaurante", "restaurant", "cafe", "cafeteria", "el", "la", "los", "las", "de", "del", "y", "en",
+  // Italia y Portugal: sin esto, algunos trozos pasan de varios megas
+  "ristorante", "pizzeria", "trattoria", "osteria", "caffe", "pasticceria", "gelateria", "pastelaria",
+  "il", "lo", "le", "da", "di", "do", "das", "dos",
 ]);
 
 /** Sin tildes ni mayúsculas, y solo letras y números. */
