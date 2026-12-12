@@ -1,0 +1,8 @@
+{
+  "name": "public-restaurant-data",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@duckdb/node-api": "^2.0.1-r.1"
+  }
+}

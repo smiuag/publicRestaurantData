@@ -1,0 +1,46 @@
+name: Publicar catálogo
+
+on:
+  schedule:
+    - cron: "17 4 25 * *" # el día 25, tras la publicación mensual de Overture
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["generar.mjs", "clave.ts", "paises.json", ".github/workflows/publicar.yml"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node --max-old-space-size=8192 generar.mjs
+      - run: cp -r licencias ATRIBUCION.md salida/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: salida
+      - id: pages
+        uses: actions/deploy-pages@v4
+      # Deja constancia de la versión; además, un repositorio sin actividad pierde la tarea programada
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.json
+          git diff --cached --quiet || (git commit -m "Catálogo publicado" && git push)
